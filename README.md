@@ -80,6 +80,12 @@ Two different channels, because macOS exposes them in different ways.
 
 用的是 IOBluetooth 私有接口，**不能上架 App Store**，自己编译本地用。只显示真的会报电量的设备，有些耳机和手柄读不到。
 
+## Distribution plan / 分发计划
+
+No Apple Developer Program membership for now, so there is no notarized build to download. Build it yourself, or buy the account later if it ever needs to be handed to non-developers.
+
+暂时不买 Apple 开发者账号（¥688/年），所以不提供公证过的安装包。想用的自己编译；哪天真要给不懂技术的人用，再考虑买账号签 Developer ID。
+
 ## Icon / 图标
 
 `makeicon6.swift` draws the icon with AppKit. To regenerate:
