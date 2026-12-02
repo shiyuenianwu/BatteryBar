@@ -15,7 +15,9 @@ if CommandLine.arguments.contains("--dump") {
             let left = (d.value(forKey: "batteryPercentLeft") as? Int) ?? 0
             let right = (d.value(forKey: "batteryPercentRight") as? Int) ?? 0
             let level = single > 0 ? single : max(left, right)
-            if level > 0 && level <= 100 { out.append(["name": name, "level": level]) }
+            if !name.isEmpty, level > 0, level <= 100 {
+                out.append(["name": name, "level": level])
+            }
         }
     }
     if let data = try? JSONSerialization.data(withJSONObject: out),
@@ -152,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
 
     // MARK: BLE（鼠标）
     func refreshBLE() {
-        guard central.state == .poweredOn else { return }
+        guard central != nil, central.state == .poweredOn else { return }
         let connected = central.retrieveConnectedPeripherals(withServices: [CBUUID(string: "180F")])
         blePeripherals = connected
         // 对账：这一轮没返回的设备就是断开了，把旧读数清掉
@@ -246,6 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
     }
 
     func updateUI() {
+        guard statusItem != nil else { return }
         let devices = allDevices()
         if devices.isEmpty {
             statusItem.button?.title = "无设备"
@@ -261,8 +264,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
 
     func rebuildMenu() {
         let devices = allDevices()
-        // 设备或电量没变就不重建菜单，省掉每轮的 AppKit 开销
-        let sig = devices.map { "\($0.name):\($0.level)" }.joined(separator: ",")
+        // 设备、电量或登录项状态变了才重建菜单，省掉每轮的 AppKit 开销
+        var sig = devices.map { "\($0.name):\($0.level)" }.joined(separator: ",")
+        sig += "|login:\(launchAtLoginEnabled)"
         if sig == lastMenuSig { return }
         lastMenuSig = sig
         let menu = NSMenu()
