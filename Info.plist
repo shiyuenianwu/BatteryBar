@@ -5,9 +5,9 @@
 	<key>CFBundleExecutable</key>
 	<string>BatteryBar</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.lisan.batterybar</string>
+	<string>local.lisan.dianliang</string>
 	<key>CFBundleName</key>
-	<string>BatteryBar</string>
+	<string>蓝牙电量</string>
 	<key>CFBundleDisplayName</key>
 	<string>蓝牙电量</string>
 	<key>CFBundlePackageType</key>

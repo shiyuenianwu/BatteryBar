@@ -1,4 +1,4 @@
-# BatteryBar
+# BatteryBar · 蓝牙电量
 
 Show the battery level of your connected Bluetooth devices in the macOS menu bar.
 
@@ -44,14 +44,16 @@ codesign --force --sign - BatteryBar.app
 
 ## Install / 安装
 
+App 的显示名是「蓝牙电量」，bundle identifier 为 `local.lisan.dianliang`。
+
 ```bash
-pkill -f "/Applications/BatteryBar.app"
+pkill -f "/Applications/蓝牙电量.app"
 
-ditto BatteryBar.app /Applications/BatteryBar.app
+ditto BatteryBar.app "/Applications/蓝牙电量.app"
 
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/BatteryBar.app
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/蓝牙电量.app"
 
-open /Applications/BatteryBar.app
+open "/Applications/蓝牙电量.app"
 ```
 
 First launch asks for Bluetooth permission. Grant it in System Settings → Privacy & Security → Bluetooth.
