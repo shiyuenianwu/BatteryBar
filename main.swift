@@ -15,7 +15,7 @@ if CommandLine.arguments.contains("--dump") {
             let left = (d.value(forKey: "batteryPercentLeft") as? Int) ?? 0
             let right = (d.value(forKey: "batteryPercentRight") as? Int) ?? 0
             let level = single > 0 ? single : max(left, right)
-            if level > 0 { out.append(["name": name, "level": level]) }
+            if level > 0 && level <= 100 { out.append(["name": name, "level": level]) }
         }
     }
     if let data = try? JSONSerialization.data(withJSONObject: out),
@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
     var bleLevels: [String: Int] = [:]
     var characteristics: [CBPeripheral: CBCharacteristic] = [:]
     var blePeripherals: [CBPeripheral] = []   // 必须强引用，否则连接请求会被系统取消
-    let log = OSLog(subsystem: "local.lisan.batterybar", category: "run")
+    let log = OSLog(subsystem: "local.lisan.dianliang", category: "run")
 
     func applicationDidFinishLaunching(_ note: Notification) {
         os_log("didFinishLaunching", log: log, type: .default)
@@ -81,6 +81,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
     // MARK: 经典蓝牙（耳机）—— 每轮起一个子进程读，保证拿到的是最新值
     let btQueue = DispatchQueue(label: "local.lisan.batterybar.classic", qos: .utility)
 
+    /// 带超时的管道读取：子进程卡在蓝牙栈上时，不能让后台队列永久阻塞
+    func readWithTimeout(_ fd: Int32, timeoutMs: Int32) -> Data {
+        var out = Data()
+        var buf = [UInt8](repeating: 0, count: 4096)
+        let deadline = Date().addingTimeInterval(Double(timeoutMs) / 1000.0)
+        while Date() < deadline {
+            var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            let r = poll(&pfd, 1, 100)
+            if r > 0 {
+                let n = read(fd, &buf, buf.count)
+                if n <= 0 { break }
+                out.append(buf, count: n)
+            } else if r < 0 {
+                break
+            }
+        }
+        return out
+    }
+
     func refreshClassic() {
         guard let exePath = Bundle.main.executablePath else { return }
         btQueue.async {
@@ -107,10 +126,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
                 return
             }
 
-            let fh = FileHandle(fileDescriptor: fds[0], closeOnDealloc: true)
-            let data = fh.readDataToEndOfFile()
+            let data = self.readWithTimeout(fds[0], timeoutMs: 3000)
+            close(fds[0])
             var status: Int32 = 0
-            waitpid(pid, &status, 0)
+            // 子进程还没退就强制收掉，避免僵尸进程
+            if waitpid(pid, &status, WNOHANG) == 0 {
+                kill(pid, SIGKILL)
+                waitpid(pid, &status, 0)
+            }
             var found: [String: Int] = [:]
             if let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
                 for item in arr {
@@ -134,7 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
         blePeripherals = connected
         // 对账：这一轮没返回的设备就是断开了，把旧读数清掉
         let aliveNames = Set(connected.compactMap { $0.name })
-        for key in bleLevels.keys where !aliveNames.contains(key) {
+        let stale = bleLevels.keys.filter { !aliveNames.contains($0) }
+        for key in stale {
             bleLevels.removeValue(forKey: key)
         }
         for p in connected {
@@ -191,9 +215,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, CBCentralManagerDelega
     func peripheral(_ p: CBPeripheral, didUpdateValueFor ch: CBCharacteristic, error: Error?) {
         guard let data = ch.value, let first = data.first else { return }
         let name = p.name ?? "未知设备"
-        bleLevels[name] = Int(first)
-        updateUI()
-        rebuildMenu()
+        let level = Int(first)
+        // 0xFF 表示未知，超过 100 的都是坏数据，一律不收
+        if level <= 100 {
+            bleLevels[name] = level
+            updateUI()
+            rebuildMenu()
+        }
     }
 
     // MARK: 合成
